@@ -3,6 +3,8 @@ package service
 import (
 	"errors"
 	"testing"
+
+	models "github.com/chelentos/monitoring/internal/model"
 )
 
 type storageStub struct {
@@ -30,6 +32,10 @@ func (s *storageStub) GetCounter(name string) (int64, bool) {
 func (s *storageStub) GetGauges() map[string]float64 { return s.gauges }
 func (s *storageStub) GetCounters() map[string]int64 { return s.counters }
 
+func (s *storageStub) Snapshot() []models.Metrics {
+	panic("unexpected snapshot in test with persistence disabled")
+}
+
 func TestGetMetric(t *testing.T) {
 	for _, name := range []string{"existing", "zero", "missing", ""} {
 		t.Run(name, func(t *testing.T) {
@@ -37,7 +43,7 @@ func TestGetMetric(t *testing.T) {
 				gauges:   map[string]float64{"existing": -12.5, "zero": 0},
 				counters: map[string]int64{"existing": 9007199254740993, "zero": 0},
 			}
-			svc := NewMetricsService(storage)
+			svc := NewMetricsService(storage, "")
 			gauge, gaugeErr := svc.GetGauge(name)
 			counter, counterErr := svc.GetCounter(name)
 			var wantErr error
@@ -65,7 +71,7 @@ func TestListMetrics(t *testing.T) {
 		gauges:   map[string]float64{"Alloc": 12.5},
 		counters: map[string]int64{"PollCount": 3},
 	}
-	svc := NewMetricsService(storage)
+	svc := NewMetricsService(storage, "")
 	gauges, counters := svc.GetGauges(), svc.GetCounters()
 	if len(gauges) != 1 || gauges["Alloc"] != 12.5 || len(counters) != 1 || counters["PollCount"] != 3 {
 		t.Fatalf("metrics = %v, %v", gauges, counters)
@@ -86,7 +92,7 @@ func TestUpdateGauge(t *testing.T) {
 	for _, name := range []string{"Alloc", ""} {
 		t.Run(name, func(t *testing.T) {
 			storage := &storageStub{}
-			err := NewMetricsService(storage).UpdateGauge(name, -12.5)
+			err := NewMetricsService(storage, "").UpdateGauge(name, -12.5)
 			if name == "" {
 				if !errors.Is(err, ErrEmptyName) || storage.gaugeCalls != 0 || storage.counterCalls != 0 {
 					t.Fatalf("empty name: err=%v, storage=%+v", err, storage)
@@ -105,7 +111,7 @@ func TestUpdateCounter(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			storage := &storageStub{}
 			const delta int64 = 9007199254740993
-			err := NewMetricsService(storage).UpdateCounter(name, delta)
+			err := NewMetricsService(storage, "").UpdateCounter(name, delta)
 			if name == "" {
 				if !errors.Is(err, ErrEmptyName) || storage.gaugeCalls != 0 || storage.counterCalls != 0 {
 					t.Fatalf("empty name: err=%v, storage=%+v", err, storage)

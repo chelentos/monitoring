@@ -44,12 +44,12 @@ func TestGetAllMetricHandler(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			storage := repository.InitMemStorage()
+			storage := repository.InitMemStorage(nil)
 			tt.populate(storage)
 			request := httptest.NewRequest(http.MethodGet, "/", nil)
 			response := httptest.NewRecorder()
 
-			GetAllMetricHandler(service.NewMetricsService(storage)).ServeHTTP(response, request)
+			GetAllMetricHandler(service.NewMetricsService(storage, "")).ServeHTTP(response, request)
 
 			if response.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)

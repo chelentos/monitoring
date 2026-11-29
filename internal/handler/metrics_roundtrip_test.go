@@ -29,10 +29,10 @@ func TestMetricRoundTrip(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			storage := repository.InitMemStorage()
+			storage := repository.InitMemStorage(nil)
 			router := chi.NewRouter()
-			router.Post("/update/{type}/{name}/{value}", UpdateMetricHandler(service.NewMetricsService(storage)))
-			router.Get("/value/{type}/{name}", GetMetricHandler(service.NewMetricsService(storage)))
+			router.Post("/update/{type}/{name}/{value}", UpdateMetricHandler(service.NewMetricsService(storage, "")))
+			router.Get("/value/{type}/{name}", GetMetricHandler(service.NewMetricsService(storage, "")))
 
 			for i, value := range tt.values {
 				update := httptest.NewRequest(http.MethodPost, "/update/"+tt.metricType+"/Metric/"+value, nil)

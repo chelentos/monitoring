@@ -2,6 +2,7 @@ package config
 
 import (
 	"flag"
+	"math"
 	"os"
 
 	"github.com/caarlos0/env/v11"
@@ -9,13 +10,22 @@ import (
 )
 
 type serverConfigValues struct {
-	Address string `env:"ADDRESS"`
+	Address         string `env:"ADDRESS"`
+	StoreSeconds    int64  `env:"STORE_INTERVAL"`
+	FileStoragePath string `env:"FILE_STORAGE_PATH"`
+	Restore         bool   `env:"RESTORE"`
 }
 
 func validateServerConfig(cfg serverConfigValues) error {
-	addrErr := validation.CheckAddr(cfg.Address)
-	if addrErr != nil {
-		return addrErr
+	err := validation.CheckAddr(cfg.Address)
+	if err != nil {
+		return err
+	}
+
+	err = validation.CheckIntRange(int(cfg.StoreSeconds), 0, math.MaxInt, "STORE_INTERVAL")
+
+	if err != nil {
+		return err
 	}
 
 	return nil
@@ -26,6 +36,9 @@ func parseServerCli(args []string) (serverConfigValues, error) {
 
 	fs := flag.NewFlagSet("server", flag.ContinueOnError)
 	fs.StringVar(&cfg.Address, "a", "localhost:8080", "address and port to run server")
+	fs.Int64Var(&cfg.StoreSeconds, "i", 300, "metrics store interval")
+	fs.StringVar(&cfg.FileStoragePath, "f", "metrics.json", "path to the metrics storage file")
+	fs.BoolVar(&cfg.Restore, "r", true, "restore metrics from the storage file at startup")
 
 	parseErr := fs.Parse(args)
 	if parseErr != nil {

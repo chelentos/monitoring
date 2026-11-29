@@ -12,9 +12,9 @@ func TestParseServerCli(t *testing.T) {
 		want    serverConfigValues
 		wantErr bool
 	}{
-		{name: "defaults", want: serverConfigValues{Address: "localhost:8080"}},
-		{name: "address flag", args: []string{"-a", "localhost:9090"}, want: serverConfigValues{Address: "localhost:9090"}},
-		{name: "address validation deferred", args: []string{"-a", "invalid"}, want: serverConfigValues{Address: "invalid"}},
+		{name: "defaults", want: serverConfigValues{Address: "localhost:8080", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
+		{name: "address flag", args: []string{"-a", "localhost:9090"}, want: serverConfigValues{Address: "localhost:9090", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
+		{name: "address validation deferred", args: []string{"-a", "invalid"}, want: serverConfigValues{Address: "invalid", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
 		{name: "unknown flag", args: []string{"-unknown"}, wantErr: true},
 		{name: "missing value", args: []string{"-a"}, wantErr: true},
 	}
@@ -102,11 +102,21 @@ func TestParseServerConfig(t *testing.T) {
 		want    ServerConfig
 		wantErr bool
 	}{
-		{name: "defaults", want: ServerConfig{Address: "localhost:8080"}},
-		{name: "flag", args: []string{"-a", "localhost:9090"}, want: ServerConfig{Address: "localhost:9090"}},
-		{name: "environment", environ: map[string]string{"ADDRESS": "localhost:7070"}, want: ServerConfig{Address: "localhost:7070"}},
-		{name: "environment overrides flag", args: []string{"-a", "localhost:9090"}, environ: map[string]string{"ADDRESS": "localhost:7070"}, want: ServerConfig{Address: "localhost:7070"}},
-		{name: "environment corrects invalid flag value", args: []string{"-a", "invalid"}, environ: map[string]string{"ADDRESS": "localhost:7070"}, want: ServerConfig{Address: "localhost:7070"}},
+		{name: "defaults", want: ServerConfig{Address: "localhost:8080", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
+		{
+			name: "storage flags", args: []string{"-f", "cli.json", "-r=false"},
+			want: ServerConfig{Address: "localhost:8080", StoreSeconds: 300, FileStoragePath: "cli.json", Restore: false},
+		},
+		{
+			name: "storage environment overrides flags", args: []string{"-f", "cli.json", "-r=true"},
+			environ: map[string]string{"FILE_STORAGE_PATH": "env.json", "RESTORE": "false"},
+			want:    ServerConfig{Address: "localhost:8080", StoreSeconds: 300, FileStoragePath: "env.json", Restore: false},
+		},
+		{name: "invalid restore value", environ: map[string]string{"RESTORE": "invalid"}, wantErr: true},
+		{name: "flag", args: []string{"-a", "localhost:9090"}, want: ServerConfig{Address: "localhost:9090", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
+		{name: "environment", environ: map[string]string{"ADDRESS": "localhost:7070"}, want: ServerConfig{Address: "localhost:7070", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
+		{name: "environment overrides flag", args: []string{"-a", "localhost:9090"}, environ: map[string]string{"ADDRESS": "localhost:7070"}, want: ServerConfig{Address: "localhost:7070", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
+		{name: "environment corrects invalid flag value", args: []string{"-a", "invalid"}, environ: map[string]string{"ADDRESS": "localhost:7070"}, want: ServerConfig{Address: "localhost:7070", StoreSeconds: 300, FileStoragePath: "metrics.json", Restore: true}},
 		{name: "invalid env does not fall back to flag", args: []string{"-a", "localhost:9090"}, environ: map[string]string{"ADDRESS": "invalid"}, wantErr: true},
 		{name: "unknown flag", args: []string{"-unknown"}, wantErr: true},
 		{name: "missing flag value", args: []string{"-a"}, environ: map[string]string{"ADDRESS": "localhost:7070"}, wantErr: true},
@@ -116,10 +126,11 @@ func TestParseServerConfig(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Register restoration before removing any inherited ADDRESS.
-			t.Setenv("ADDRESS", "")
-			if err := os.Unsetenv("ADDRESS"); err != nil {
-				t.Fatal(err)
+			for _, key := range []string{"ADDRESS", "STORE_INTERVAL", "FILE_STORAGE_PATH", "RESTORE"} {
+				t.Setenv(key, "")
+				if err := os.Unsetenv(key); err != nil {
+					t.Fatal(err)
+				}
 			}
 			for key, value := range tt.environ {
 				t.Setenv(key, value)

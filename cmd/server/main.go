@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/chelentos/monitoring/internal/config"
 	"github.com/chelentos/monitoring/internal/handler"
@@ -31,8 +33,24 @@ func main() {
 
 	r := chi.NewRouter()
 
-	storage := repository.InitMemStorage()
-	metricsService := service.NewMetricsService(storage)
+	var storage *repository.MemStorage
+	if cfg.Restore {
+		initMetrics, err := repository.ReadFromFile(cfg.FileStoragePath)
+		if err != nil && errors.Is(err, os.ErrNotExist) == false {
+			log.Fatal(err)
+		}
+
+		storage = repository.InitMemStorage(initMetrics)
+	} else {
+		storage = repository.InitMemStorage(nil)
+	}
+
+	var metricsService *service.MetricsService
+	if cfg.StoreSeconds == 0 {
+		metricsService = service.NewMetricsService(storage, cfg.FileStoragePath)
+	} else {
+		metricsService = service.NewMetricsService(storage, "")
+	}
 
 	r.Use(middleware.WithLogger(logger))
 	r.Use(chimiddlware.StripSlashes)
@@ -46,6 +64,20 @@ func main() {
 	r.Get("/", handler.GetAllMetricHandler(metricsService))
 
 	log.Println("Running server on", cfg.Address)
+
+	if cfg.StoreSeconds > 0 {
+		go func() {
+			storeTicker := time.NewTicker(time.Duration(cfg.StoreSeconds) * time.Second)
+
+			defer storeTicker.Stop()
+
+			for range storeTicker.C {
+				if snapshotErr := metricsService.Snapshot(cfg.FileStoragePath); snapshotErr != nil {
+					logger.Error("failed to save metrics", zap.Error(snapshotErr))
+				}
+			}
+		}()
+	}
 
 	err = http.ListenAndServe(cfg.Address, r)
 	if err != nil {

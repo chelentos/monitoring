@@ -36,7 +36,7 @@ func main() {
 	var storage *repository.MemStorage
 	if cfg.Restore {
 		initMetrics, err := repository.ReadFromFile(cfg.FileStoragePath)
-		if err != nil && errors.Is(err, os.ErrNotExist) == false {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			log.Fatal(err)
 		}
 

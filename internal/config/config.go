@@ -1,18 +1,23 @@
 package config
 
-import "time"
+import (
+	"time"
+)
 
 type ServerConfig struct {
-	Address string
+	Address         string `env:"ADDRESS"`
+	StoreSeconds    int64  `env:"STORE_INTERVAL"`
+	FileStoragePath string `env:"FILE_STORAGE_PATH"`
+	Restore         bool   `env:"RESTORE"`
 }
 
 type CollectorConfig struct {
-	PollInterval time.Duration
+	PollInterval time.Duration `env:"POLL_INTERVAL"`
 }
 
 type SenderConfig struct {
-	Address        string
-	ReportInterval time.Duration
+	Address        string        `env:"ADDRESS"`
+	ReportInterval time.Duration `env:"REPORT_INTERVAL"`
 }
 
 type AgentConfig struct {

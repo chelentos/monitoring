@@ -7,12 +7,12 @@ import (
 
 func TestInitMemStorage(t *testing.T) {
 	t.Run("initialized empty maps", func(t *testing.T) {
-		got := InitMemStorage()
+		got := InitMemStorage(nil)
 		want := &MemStorage{
 			gauges: map[string]float64{}, counters: map[string]int64{},
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Errorf("InitMemStorage() = %#v, want %#v", got, want)
+			t.Errorf("InitMemStorage(nil) = %#v, want %#v", got, want)
 		}
 	})
 }
@@ -36,7 +36,7 @@ func TestMemStorage_SetGauge(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := InitMemStorage()
+			s := InitMemStorage(nil)
 			s.gauges = tt.initial
 			s.SetGauge("Alloc", tt.value)
 			if !reflect.DeepEqual(s.gauges, tt.want) {
@@ -65,7 +65,7 @@ func TestMemStorage_AddCounter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := InitMemStorage()
+			s := InitMemStorage(nil)
 			s.counters = tt.initial
 			s.AddCounter("PollCount", tt.value)
 			if !reflect.DeepEqual(s.counters, tt.want) {

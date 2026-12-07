@@ -1,8 +1,8 @@
 package handler
 
 import (
+	"bytes"
 	"html/template"
-	"log"
 	"net/http"
 )
 
@@ -47,10 +47,15 @@ func GetAllMetricHandler(reader MetricsListService) http.HandlerFunc {
 			Counters: reader.GetCounters(),
 		}
 
+		var page bytes.Buffer
+
+		if err := metricsTemplate.Execute(&page, data); err != nil {
+			http.Error(w, "Failed to render metrics", http.StatusInternalServerError)
+			return
+		}
+
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
-		if err := metricsTemplate.Execute(w, data); err != nil {
-			log.Printf("render metrics: %v", err)
-		}
+		page.WriteTo(w)
 	}
 }

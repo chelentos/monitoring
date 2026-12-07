@@ -3,6 +3,8 @@ package repository
 import (
 	"reflect"
 	"testing"
+
+	models "github.com/chelentos/monitoring/internal/model"
 )
 
 func TestInitMemStorage(t *testing.T) {
@@ -72,5 +74,56 @@ func TestMemStorage_AddCounter(t *testing.T) {
 				t.Errorf("counters = %v, want %v", s.counters, tt.want)
 			}
 		})
+	}
+}
+
+func TestMemStorageSnapshotDuringUpdates(t *testing.T) {
+	storage := InitMemStorage(nil)
+	storage.SetGauge("version", 0)
+	storage.AddCounter("version", 0)
+
+	started := make(chan struct{})
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for version := 1; ; version++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			storage.SetGauge("version", float64(version))
+			storage.AddCounter("version", 1)
+			if version == 1 {
+				close(started)
+			}
+		}
+	}()
+	defer func() {
+		close(stop)
+		<-done
+	}()
+	<-started
+
+	for range 10_000 {
+		var gauge float64
+		var counter int64
+		metrics := storage.Snapshot()
+		if len(metrics) != 2 {
+			t.Fatalf("expected two metrics, got %d", len(metrics))
+		}
+		for _, metric := range metrics {
+			switch metric.MType {
+			case models.Gauge:
+				gauge = *metric.Value
+			case models.Counter:
+				counter = *metric.Delta
+			}
+		}
+		// The writer always updates the gauge before advancing the counter.
+		if gauge < float64(counter) || gauge > float64(counter+1) {
+			t.Fatalf("inconsistent snapshot: gauge=%g, counter=%d", gauge, counter)
+		}
 	}
 }

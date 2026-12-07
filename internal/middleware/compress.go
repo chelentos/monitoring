@@ -25,6 +25,7 @@ func (rw *ResponseWriterWithCompress) WriteHeader(status int) {
 	contentType, _, _ := mime.ParseMediaType(header.Get("Content-Type"))
 	if contentType == "application/json" || contentType == "text/html" {
 		header.Set("Content-Encoding", "gzip")
+		header.Set("Vary", "Accept-Encoding")
 		rw.gzipWriter = gzip.NewWriter(rw.ResponseWriter)
 	}
 
@@ -54,11 +55,15 @@ func WithCompress(next http.Handler) http.Handler {
 			ResponseWriter: w,
 		}
 
-		next.ServeHTTP(&rwc, r)
+		defer func() {
+			if rwc.gzipWriter == nil {
+				return
+			}
 
-		if rwc.gzipWriter != nil {
-			defer rwc.gzipWriter.Close()
-		}
+			rwc.gzipWriter.Close()
+		}()
+
+		next.ServeHTTP(&rwc, r)
 	})
 }
 

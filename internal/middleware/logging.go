@@ -11,6 +11,7 @@ type ResponseWriterWithLogging struct {
 	http.ResponseWriter
 	statusCode int
 	size       int
+	logger     *zap.Logger
 }
 
 func (rw *ResponseWriterWithLogging) WriteHeader(statusCode int) {
@@ -28,6 +29,10 @@ func (rw *ResponseWriterWithLogging) Write(data []byte) (int, error) {
 	size, err := rw.ResponseWriter.Write(data)
 	rw.size += size
 
+	if err != nil {
+		rw.logger.Error(err.Error())
+	}
+
 	return size, err
 }
 
@@ -43,6 +48,7 @@ func WithLogger(logger *zap.Logger) func(next http.Handler) http.Handler {
 				ResponseWriter: w,
 				statusCode:     0,
 				size:           0,
+				logger:         logger,
 			}
 
 			next.ServeHTTP(&cw, r)

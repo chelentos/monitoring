@@ -10,7 +10,7 @@ import (
 type MemStorage struct {
 	gauges   map[string]float64
 	counters map[string]int64
-	mu       sync.RWMutex
+	mu       sync.Mutex
 }
 
 func InitMemStorage(initMetrics []models.Metrics) *MemStorage {
@@ -33,16 +33,16 @@ func InitMemStorage(initMetrics []models.Metrics) *MemStorage {
 }
 
 func (s *MemStorage) GetGauge(name string) (float64, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	value, ok := s.gauges[name]
 	return value, ok
 }
 
 func (s *MemStorage) GetGauges() map[string]float64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	return maps.Clone(s.gauges)
 }
@@ -55,16 +55,16 @@ func (s *MemStorage) SetGauge(name string, value float64) {
 }
 
 func (s *MemStorage) GetCounter(name string) (int64, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	value, ok := s.counters[name]
 	return value, ok
 }
 
 func (s *MemStorage) GetCounters() map[string]int64 {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	return maps.Clone(s.counters)
 }
@@ -77,8 +77,8 @@ func (s *MemStorage) AddCounter(name string, value int64) {
 }
 
 func (s *MemStorage) Snapshot() []models.Metrics {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	metrics := []models.Metrics{}
 

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"html/template"
 	"net/http"
+
+	"go.uber.org/zap"
 )
 
 var metricsTemplate = template.Must(template.New("metrics").Parse(`
@@ -37,7 +39,7 @@ type MetricsListService interface {
 	GetCounters() map[string]int64
 }
 
-func GetAllMetricHandler(reader MetricsListService) http.HandlerFunc {
+func GetAllMetricHandler(reader MetricsListService, logger *zap.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		data := struct {
 			Gauges   map[string]float64
@@ -56,6 +58,9 @@ func GetAllMetricHandler(reader MetricsListService) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
-		page.WriteTo(w)
+		_, err := page.WriteTo(w)
+		if err != nil {
+			logger.Error(err.Error())
+		}
 	}
 }

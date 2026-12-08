@@ -63,7 +63,7 @@ func main() {
 	r.Post("/update", handler.UpdateMetricJSONHandler(metricsService))
 	r.Get("/value/{type}/{name}", handler.GetMetricHandler(metricsService))
 	r.Post("/value", handler.GetMetricJSONHandler(metricsService))
-	r.Get("/", handler.GetAllMetricHandler(metricsService))
+	r.Get("/", handler.GetAllMetricHandler(metricsService, logger))
 
 	logger.Info("Running server on", zap.String("address", cfg.Address))
 

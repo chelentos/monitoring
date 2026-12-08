@@ -8,6 +8,7 @@ import (
 
 	"github.com/chelentos/monitoring/internal/repository"
 	"github.com/chelentos/monitoring/internal/service"
+	"go.uber.org/zap"
 )
 
 func TestGetAllMetricHandler(t *testing.T) {
@@ -49,7 +50,7 @@ func TestGetAllMetricHandler(t *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, "/", nil)
 			response := httptest.NewRecorder()
 
-			GetAllMetricHandler(service.NewMetricsService(storage, "")).ServeHTTP(response, request)
+			GetAllMetricHandler(service.NewMetricsService(storage, ""), zap.NewNop()).ServeHTTP(response, request)
 
 			if response.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
@@ -76,7 +77,7 @@ func TestGetAllMetricHandlerWithReader(t *testing.T) {
 		counters: map[string]int64{"PollCount": 9007199254740993},
 	}
 	response := httptest.NewRecorder()
-	GetAllMetricHandler(reader).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	GetAllMetricHandler(reader, zap.NewNop()).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d", response.Code)
 	}

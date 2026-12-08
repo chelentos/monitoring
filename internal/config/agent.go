@@ -78,11 +78,6 @@ func ParseAgentConfig(args []string) (AgentConfig, error) {
 		return AgentConfig{}, errEnv
 	}
 
-	err := validateAgentConfig(envCfg)
-	if err != nil {
-		return AgentConfig{}, err
-	}
-
 	return AgentConfig{
 		Collector: CollectorConfig{
 			PollInterval: time.Duration(envCfg.PollSeconds) * time.Second,

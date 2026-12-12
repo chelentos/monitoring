@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"go.uber.org/zap"
 )
 
 type ResponseWriterWithCompress struct {
@@ -44,27 +46,31 @@ func (rw *ResponseWriterWithCompress) Write(data []byte) (int, error) {
 	return rw.ResponseWriter.Write(data)
 }
 
-func WithCompress(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !acceptsGzip(r.Header) {
-			next.ServeHTTP(w, r)
-			return
-		}
-
-		rwc := ResponseWriterWithCompress{
-			ResponseWriter: w,
-		}
-
-		defer func() {
-			if rwc.gzipWriter == nil {
+func WithCompress(logger *zap.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !acceptsGzip(r.Header) {
+				next.ServeHTTP(w, r)
 				return
 			}
 
-			rwc.gzipWriter.Close()
-		}()
+			rwc := ResponseWriterWithCompress{
+				ResponseWriter: w,
+			}
 
-		next.ServeHTTP(&rwc, r)
-	})
+			defer func() {
+				if rwc.gzipWriter == nil {
+					return
+				}
+
+				if err := rwc.gzipWriter.Close(); err != nil {
+					logger.Error("failed to close gzip response writer", zap.Error(err))
+				}
+			}()
+
+			next.ServeHTTP(&rwc, r)
+		})
+	}
 }
 
 func encodingList(header http.Header, key string) []string {

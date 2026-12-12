@@ -3,16 +3,18 @@ package repository
 import (
 	"reflect"
 	"testing"
+
+	models "github.com/chelentos/monitoring/internal/model"
 )
 
 func TestInitMemStorage(t *testing.T) {
 	t.Run("initialized empty maps", func(t *testing.T) {
-		got := InitMemStorage()
+		got := InitMemStorage(nil)
 		want := &MemStorage{
 			gauges: map[string]float64{}, counters: map[string]int64{},
 		}
 		if !reflect.DeepEqual(got, want) {
-			t.Errorf("InitMemStorage() = %#v, want %#v", got, want)
+			t.Errorf("InitMemStorage(nil) = %#v, want %#v", got, want)
 		}
 	})
 }
@@ -36,7 +38,7 @@ func TestMemStorage_SetGauge(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := InitMemStorage()
+			s := InitMemStorage(nil)
 			s.gauges = tt.initial
 			s.SetGauge("Alloc", tt.value)
 			if !reflect.DeepEqual(s.gauges, tt.want) {
@@ -65,12 +67,63 @@ func TestMemStorage_AddCounter(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := InitMemStorage()
+			s := InitMemStorage(nil)
 			s.counters = tt.initial
 			s.AddCounter("PollCount", tt.value)
 			if !reflect.DeepEqual(s.counters, tt.want) {
 				t.Errorf("counters = %v, want %v", s.counters, tt.want)
 			}
 		})
+	}
+}
+
+func TestMemStorageSnapshotDuringUpdates(t *testing.T) {
+	storage := InitMemStorage(nil)
+	storage.SetGauge("version", 0)
+	storage.AddCounter("version", 0)
+
+	started := make(chan struct{})
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for version := 1; ; version++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			storage.SetGauge("version", float64(version))
+			storage.AddCounter("version", 1)
+			if version == 1 {
+				close(started)
+			}
+		}
+	}()
+	defer func() {
+		close(stop)
+		<-done
+	}()
+	<-started
+
+	for range 10_000 {
+		var gauge float64
+		var counter int64
+		metrics := storage.Snapshot()
+		if len(metrics) != 2 {
+			t.Fatalf("expected two metrics, got %d", len(metrics))
+		}
+		for _, metric := range metrics {
+			switch metric.MType {
+			case models.Gauge:
+				gauge = *metric.Value
+			case models.Counter:
+				counter = *metric.Delta
+			}
+		}
+		// The writer always updates the gauge before advancing the counter.
+		if gauge < float64(counter) || gauge > float64(counter+1) {
+			t.Fatalf("inconsistent snapshot: gauge=%g, counter=%d", gauge, counter)
+		}
 	}
 }

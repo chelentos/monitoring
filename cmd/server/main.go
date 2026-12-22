@@ -17,6 +17,7 @@ import (
 	"github.com/chelentos/monitoring/internal/service"
 	"github.com/go-chi/chi/v5"
 	chimiddlware "github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/zap"
 )
 
@@ -39,6 +40,12 @@ func main() {
 	if parseErr != nil {
 		logger.Fatal(parseErr.Error())
 	}
+
+	pool, err := pgxpool.New(ctx, cfg.Dsn)
+	if err != nil {
+		logger.Fatal(err.Error())
+	}
+	defer pool.Close()
 
 	r := chi.NewRouter()
 
@@ -64,6 +71,7 @@ func main() {
 	r.Get("/value/{type}/{name}", handler.GetMetricHandler(metricsService))
 	r.Post("/value", handler.GetMetricJSONHandler(metricsService))
 	r.Get("/", handler.GetAllMetricHandler(metricsService, logger))
+	r.Get("/ping", handler.Ping(pool))
 
 	logger.Info("Running server on", zap.String("address", cfg.Address))
 

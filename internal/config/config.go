@@ -9,6 +9,7 @@ type ServerConfig struct {
 	StoreSeconds    int64  `env:"STORE_INTERVAL"`
 	FileStoragePath string `env:"FILE_STORAGE_PATH"`
 	Restore         bool   `env:"RESTORE"`
+	Dsn             string `env:"DATABASE_DSN"`
 }
 
 type CollectorConfig struct {

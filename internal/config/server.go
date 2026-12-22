@@ -14,6 +14,7 @@ type serverConfigValues struct {
 	StoreSeconds    int64  `env:"STORE_INTERVAL"`
 	FileStoragePath string `env:"FILE_STORAGE_PATH"`
 	Restore         bool   `env:"RESTORE"`
+	Dsn             string `env:"DATABASE_DSN"`
 }
 
 func validateServerConfig(cfg serverConfigValues) error {
@@ -39,6 +40,7 @@ func parseServerCli(args []string) (serverConfigValues, error) {
 	fs.Int64Var(&cfg.StoreSeconds, "i", 300, "metrics store interval")
 	fs.StringVar(&cfg.FileStoragePath, "f", "metrics.json", "path to the metrics storage file")
 	fs.BoolVar(&cfg.Restore, "r", true, "restore metrics from the storage file at startup")
+	fs.StringVar(&cfg.Dsn, "d", "", "database dsn")
 
 	parseErr := fs.Parse(args)
 	if parseErr != nil {
